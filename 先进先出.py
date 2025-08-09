@@ -70,14 +70,15 @@ class WarehouseManager:
         return result
     
     def load_from_excel(self, file_path: str) -> None:
-        """从Excel文件导入仓库物料数据"""
+        """从Excel文件导入仓库物料和办公用品数据"""
         try:
             wb = load_workbook(file_path)
             sheet = wb.active
-            
+
             # 获取表头映射
             headers = [cell.value for cell in sheet[1]]
             column_map = {
+                '类型': None,
                 '仓储地点的描述': None,
                 '仓位': None,
                 '内部型号': None,
@@ -86,23 +87,26 @@ class WarehouseManager:
                 '质量检验': None,
                 '非限制使用的库存': None
             }
-            
+
             for i, header in enumerate(headers):
                 if header in column_map:
                     column_map[header] = i
-            
+
             for row in sheet.iter_rows(min_row=2, values_only=True):
+                item_type = row[column_map['类型']] if column_map['类型'] is not None else "仓库物料"
                 material_name = row[column_map['物料描述']] if column_map['物料描述'] is not None else "未知物料"
                 batch_number = row[column_map['物料']] if column_map['物料'] is not None else "未知批次"
                 incoming_date = datetime.datetime.now()  # 默认使用当前日期，实际应从Excel读取
                 shelf_life = 365  # 默认保质期1年
                 quantity = row[column_map['非限制使用的库存']] if column_map['非限制使用的库存'] is not None else 0
-                
+
                 if isinstance(quantity, (int, float)):
-                    batch = WarehouseItemBatch(
-                        material_name, str(batch_number), incoming_date, shelf_life, int(quantity))
-                    self.warehouse_batches.append(batch)
-                    
+                    if item_type == "办公用品":
+                        batch = OfficeSupplyBatch(material_name, str(batch_number), incoming_date, int(quantity))
+                        self.office_supply_batches.append(batch)
+                    else:
+                        batch = WarehouseItemBatch(material_name, str(batch_number), incoming_date, shelf_life, int(quantity))
+                        self.warehouse_batches.append(batch)
         except FileNotFoundError:
             print(f"错误: 文件 {file_path} 未找到")
         except Exception as e:
