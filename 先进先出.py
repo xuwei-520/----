@@ -57,6 +57,16 @@ class WarehouseManager:
         """获取所有过期的仓库物料"""
         return [item for item in self.warehouse_batches if item.is_expired(current_date)]
     
+    def get_near_expired_items(self, days: int = 90, current_date: Optional[datetime.datetime] = None) -> List[WarehouseItemBatch]:
+        """获取即将过期的仓库物料（提前days天预警）"""
+        current_date = current_date or datetime.datetime.now()
+        near_expired = []
+        for item in self.warehouse_batches:
+            expire_date = item.get_expiration_date()
+            if 0 < (expire_date - current_date).days <= days:
+                near_expired.append(item)
+        return near_expired
+
     def get_items_by_quantity(self, min_quantity: int = 0, max_quantity: Optional[int] = None) -> List[BatchBase]:
         """根据数量范围获取物品"""
         result = []
@@ -146,10 +156,16 @@ class WarehouseManager:
         
         expired = self.get_expired_items()
         print(f"过期物料数量: {len(expired)}")
-        
         if expired:
             print("\n过期物料列表:")
             for item in expired:
+                print(f"- {item.name} (批次: {item.batch_number}, 过期日期: {item.get_expiration_date().date()})")
+
+        near_expired = self.get_near_expired_items(90)
+        print(f"临期物料数量（90天内到期）: {len(near_expired)}")
+        if near_expired:
+            print("\n临期物料列表:")
+            for item in near_expired:
                 print(f"- {item.name} (批次: {item.batch_number}, 过期日期: {item.get_expiration_date().date()})")
     
     def save_to_csv(self, file_path: str) -> None:
